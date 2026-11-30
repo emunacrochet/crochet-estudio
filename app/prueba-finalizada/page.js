@@ -1,10 +1,39 @@
+"use client";
+
+import { useState } from "react";
+import { supabase } from "../lib/supabase";
+
 export default function PruebaFinalizada() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function activar() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        window.location.assign("/login");
+        return;
+      }
+      const { data, error: failure } = await supabase.functions.invoke("paypal-sandbox-start", { body: {} });
+      if (failure || !data?.ok || data.environment !== "sandbox") throw new Error("subscription_failed");
+      const target = new URL(data.approval_url);
+      if (target.origin !== "https://www.sandbox.paypal.com") throw new Error("invalid_url");
+      window.location.assign(target.href);
+    } catch {
+      setError("No pudimos iniciar la suscripción de prueba. Intentá nuevamente o contactá con Emuná.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main style={page}>
       <section style={card}>
-
         <h1 style={titulo}>
-          Tu prueba gratuita terminó
+          Prueba técnica de membresía
         </h1>
 
         <p style={texto}>
@@ -12,14 +41,14 @@ export default function PruebaFinalizada() {
         </p>
 
         <p style={texto}>
-          Para seguir utilizando todas las herramientas,
-          activá tu membresía mensual de USD 9.
+          14 días gratuitos y luego USD 6 al mes. Esta pantalla utiliza PayPal Sandbox: no realiza cobros reales.
         </p>
 
-        <button style={boton}>
-          Activar membresía
+        <button style={boton} onClick={activar} disabled={busy}>
+          {busy ? "Conectando con PayPal..." : "Activar membresía de prueba"}
         </button>
 
+        {error && <p role="alert" style={texto}>{error}</p>}
       </section>
     </main>
   );

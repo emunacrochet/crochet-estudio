@@ -1,8 +1,14 @@
+
+"use client";
+
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
-import { SessionProvider } from "./SessionProvider";
-import "./globals.css";
+import { usePathname } from "next/navigation";
+import { SessionProvider, useSession } from "./SessionProvider";
+import AuthGuard from "./AuthGuard";
 import LogoutButton from "./LogoutButton";
+import "./globals.css";
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -13,46 +19,99 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata = {
-  title: "Emuná Crochet Estudio",
-  description: "Herramientas para diseño crochet",
-  icons: {
-    icon: "/icon.png",
-    shortcut: "/icon.png",
-    apple: "/icon.png",
-  },
-};
-
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="es"
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
+      <head>
+        <title>Emuná Crochet Estudio</title>
+        <meta
+          name="description"
+          content="Herramientas para diseño crochet"
+        />
+        <link rel="icon" href="/icon.png" />
+        <link rel="apple-touch-icon" href="/icon.png" />
+      </head>
+
       <body style={bodyStyle}>
         <SessionProvider>
-          <header style={header}>
-            <Link href="/" style={logoLink}>
-              Emuná Crochet Estudio
-            </Link>
-
-            <nav style={nav}>
-              <Link href="/" style={link}>Inicio</Link>
-              <Link href="/pixelador" style={link}>Pixelador</Link>
-              <Link href="/cuadricula-crochet" style={link}>Cuadrícula</Link>
-              <Link href="/tablero-inspiracion" style={link}>Inspiración</Link>
-              <Link href="/intervenir-prendas" style={link}>Intervenir</Link>
-              <Link href="/muestra-tension" style={link}>Tensión</Link>
-              <Link href="/mi-proyecto" style={link}>Mi Proyecto</Link>
-            </nav>
-           <div style={logoutWrapper}>
-  <LogoutButton />
-</div>
-          </header>
-
-          <div style={mainWrapper}>
+          <ContenidoEstudio>
             {children}
-          </div>
+          </ContenidoEstudio>
         </SessionProvider>
       </body>
     </html>
+  );
+}
+
+function ContenidoEstudio({ children }) {
+  const pathname = usePathname();
+  const { session, loading, hasAccess } = useSession();
+
+  const publicPage = [
+    "/",
+    "/login",
+    "/prueba-finalizada",
+  ].includes(pathname);
+
+  return (
+    <>
+      <header style={header}>
+        <Link href="/" style={logoLink}>
+          Emuná Crochet Estudio
+        </Link>
+
+        {!loading && hasAccess && (
+          <nav style={nav}>
+            <Link href="/" style={link}>
+              Inicio
+            </Link>
+
+            <Link href="/pixelador" style={link}>
+              Pixelador
+            </Link>
+
+            <Link href="/cuadricula-crochet" style={link}>
+              Cuadrícula
+            </Link>
+
+            <Link href="/tablero-inspiracion" style={link}>
+              Inspiración
+            </Link>
+
+            <Link href="/intervenir-prendas" style={link}>
+              Intervenir
+            </Link>
+
+            <Link href="/muestra-tension" style={link}>
+              Tensión
+            </Link>
+
+            <Link href="/mi-proyecto" style={link}>
+              Mi Proyecto
+            </Link>
+          </nav>
+        )}
+
+        {session && (
+          <div style={logoutWrapper}>
+            <LogoutButton />
+          </div>
+        )}
+      </header>
+
+      <div style={mainWrapper}>
+        {publicPage ? (
+          children
+        ) : (
+          <AuthGuard>
+            {children}
+          </AuthGuard>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -114,6 +173,7 @@ const mainWrapper = {
   margin: "0 auto",
   boxSizing: "border-box",
 };
+
 const logoutWrapper = {
   display: "flex",
   justifyContent: "center",

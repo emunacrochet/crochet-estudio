@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -53,7 +52,7 @@ export function SessionProvider({ children }) {
       try {
         const { data, error } =
           await supabase.functions.invoke(
-            "paypal-sandbox-access",
+            "paypal-live-access",
             { body: {} }
           );
 
@@ -62,7 +61,7 @@ export function SessionProvider({ children }) {
         if (
           error ||
           data?.ok !== true ||
-          data.environment !== "sandbox"
+          data.environment !== "live"
         ) {
           throw new Error("access_check_failed");
         }

@@ -1,38 +1,62 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 
 export default function LoginPage() {
-
   const [email, setEmail] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    const { data: { subscription } } =
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (session && (
+          event === "SIGNED_IN" ||
+          event === "INITIAL_SESSION"
+        )) {
+          window.location.replace("/");
+        }
+      });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   async function iniciarSesion(e) {
-
     e.preventDefault();
+    if (enviando) return;
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: "http://localhost:3000",
-      },
-    });
+    setEnviando(true);
+    setMensaje("");
 
-    if (error) {
-  setMensaje(error.message);
-} else {
-  setMensaje("Revisá tu correo para entrar.");
-}
-    
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+          emailRedirectTo: window.location.origin + "/login",
+        },
+      });
+
+      if (error) {
+        setMensaje(
+          error.status === 429
+            ? "Esperá un minuto antes de solicitar otro enlace."
+            : "No pudimos enviar el enlace. Intentá nuevamente."
+        );
+      } else {
+        setMensaje("Revisá tu correo para entrar al Estudio.");
+      }
+    } catch {
+      setMensaje("No pudimos conectar. Intentá nuevamente.");
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
-
     <main style={page}>
-
       <form onSubmit={iniciarSesion} style={card}>
-
         <h1 style={titulo}>
           Emuná Crochet Estudio
         </h1>
@@ -50,16 +74,18 @@ export default function LoginPage() {
           required
         />
 
-        <button type="submit" style={boton}>
-          Continuar
+        <button
+          type="submit"
+          style={boton}
+          disabled={enviando}
+        >
+          {enviando ? "Enviando..." : "Continuar"}
         </button>
 
         <p style={mensajeStyle}>
           {mensaje}
         </p>
-
       </form>
-
     </main>
   );
 }

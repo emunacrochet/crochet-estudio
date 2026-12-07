@@ -9,21 +9,53 @@ export default function PruebaFinalizada() {
 
   async function activar() {
     if (busy) return;
+
     setBusy(true);
     setError("");
+
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         window.location.assign("/login");
         return;
       }
-      const { data, error: failure } = await supabase.functions.invoke("paypal-sandbox-start", { body: {} });
-      if (failure || !data?.ok || data.environment !== "sandbox") throw new Error("subscription_failed");
+
+      const { data, error: failure } =
+        await supabase.functions.invoke(
+          "paypal-live-start",
+          { body: {} }
+        );
+
+      if (
+        failure ||
+        data?.ok !== true ||
+        data.environment !== "live"
+      ) {
+        throw new Error("subscription_failed");
+      }
+
+      if (data.checkout_enabled !== true) {
+        setError(
+          "Las suscripciones estarán disponibles próximamente."
+        );
+        return;
+      }
+
       const target = new URL(data.approval_url);
-      if (target.origin !== "https://www.sandbox.paypal.com") throw new Error("invalid_url");
+
+      if (target.origin !== "https://www.paypal.com") {
+        throw new Error("invalid_url");
+      }
+
       window.location.assign(target.href);
+
     } catch {
-      setError("No pudimos iniciar la suscripción de prueba. Intentá nuevamente o contactá con Emuná.");
+      setError(
+        "No pudimos iniciar tu suscripción. Intentá nuevamente o contactá con Emuná."
+      );
     } finally {
       setBusy(false);
     }
@@ -33,22 +65,44 @@ export default function PruebaFinalizada() {
     <main style={page}>
       <section style={card}>
         <h1 style={titulo}>
-          Prueba técnica de membresía
+          Tu crochet con firma
         </h1>
 
         <p style={texto}>
-          Gracias por usar Emuná Crochet Estudio.
+          Seguí creando con Emuná Crochet Estudio.
         </p>
 
         <p style={texto}>
-          14 días gratuitos y luego USD 6 al mes. Esta pantalla utiliza PayPal Sandbox: no realiza cobros reales.
+          Accedé a todas las herramientas por USD 6 al mes.
         </p>
 
-        <button style={boton} onClick={activar} disabled={busy}>
-          {busy ? "Conectando con PayPal..." : "Activar membresía de prueba"}
+        <p style={texto}>
+          Si es tu primera suscripción, disponés de 14 días gratuitos.
+        </p>
+
+        <p style={texto}>
+          Si ya utilizaste tu período gratuito, podés reactivar tu membresía mensual.
+        </p>
+
+        <p style={texto}>
+          Podés cancelar la renovación automática desde PayPal.
+        </p>
+
+        <button
+          style={boton}
+          onClick={activar}
+          disabled={busy}
+        >
+          {busy
+            ? "Conectando con PayPal..."
+            : "Activar mi membresía"}
         </button>
 
-        {error && <p role="alert" style={texto}>{error}</p>}
+        {error && (
+          <p role="alert" style={texto}>
+            {error}
+          </p>
+        )}
       </section>
     </main>
   );

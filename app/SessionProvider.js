@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
 } from "react";
 
 import { supabase } from "./lib/supabase";
@@ -16,19 +17,36 @@ export function SessionProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [membership, setMembership] = useState(null);
   const [accessError, setAccessError] = useState(false);
+  const currentUser = useRef(null);
+
+  const userId = session?.user?.id || null;
 
   useEffect(() => {
     let active = true;
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, currentSession) => {
-      if (!active) return;
+    } = supabase.auth.onAuthStateChange(
+      (_event, currentSession) => {
+        if (!active) return;
 
-      setLoading(true);
-      setMembership(null);
-      setSession(currentSession);
-    });
+        const nextUser =
+          currentSession?.user?.id || null;
+
+        if (currentUser.current !== nextUser) {
+          currentUser.current = nextUser;
+          setLoading(true);
+          setMembership(null);
+          setAccessError(false);
+        }
+
+        setSession(currentSession);
+
+        if (!nextUser) {
+          setLoading(false);
+        }
+      }
+    );
 
     return () => {
       active = false;
@@ -37,17 +55,15 @@ export function SessionProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
+
     let active = true;
+    let checking = false;
 
     async function verificarMembresia() {
-      if (!session) {
-        setMembership(null);
-        setLoading(false);
-        return;
-      }
+      if (!active || checking) return;
 
-      setLoading(true);
-      setAccessError(false);
+      checking = true;
 
       try {
         const { data, error } =
@@ -56,7 +72,10 @@ export function SessionProvider({ children }) {
             { body: {} }
           );
 
-        if (!active) return;
+        if (
+          !active ||
+          currentUser.current !== userId
+        ) return;
 
         if (
           error ||
@@ -67,19 +86,31 @@ export function SessionProvider({ children }) {
         }
 
         setMembership({
-          userId: session.user.id,
+          userId,
           allowed: data.allowed === true,
           accessUntil: data.access_until || null,
         });
 
+        setAccessError(false);
+
       } catch {
-        if (!active) return;
+        if (
+          !active ||
+          currentUser.current !== userId
+        ) return;
 
         setMembership(null);
         setAccessError(true);
 
       } finally {
-        if (active) setLoading(false);
+        checking = false;
+
+        if (
+          active &&
+          currentUser.current === userId
+        ) {
+          setLoading(false);
+        }
       }
     }
 
@@ -94,11 +125,11 @@ export function SessionProvider({ children }) {
       active = false;
       clearInterval(interval);
     };
-  }, [session]);
+  }, [userId]);
 
   const hasAccess =
     !!session &&
-    membership?.userId === session.user.id &&
+    membership?.userId === userId &&
     membership?.allowed === true &&
     Date.parse(membership.accessUntil) > Date.now();
 
